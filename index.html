@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tomato Room 🍅</title>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font-family:'Patrick Hand',system-ui,sans-serif;background:#fdf8ee;color:#4a3f35;overscroll-behavior:none}
+.hidden{display:none!important}button,select,input{font:inherit;color:inherit}
+.btn{border:2px solid #4a3f35;background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;box-shadow:2px 3px 0 #4a3f35}
+.btn:active{transform:translate(2px,3px);box-shadow:none}
+h1{font-family:Caveat,cursive;font-size:32px;margin:0}
+#auth{display:grid;place-items:center;height:100%;padding:16px}
+.card{background:#fff;border:2px solid #4a3f35;border-radius:24px;padding:24px;width:min(360px,100%);box-shadow:5px 6px 0 #4a3f35;display:grid;gap:10px;text-align:center}
+.card input{border:2px solid #4a3f35;border-radius:14px;padding:8px 12px;background:#fffdf7}
+#app{display:flex;flex-direction:column;height:100dvh}
+header,#tools{display:flex;gap:8px;align-items:center;padding:6px 12px;overflow-x:auto;flex-shrink:0;white-space:nowrap}
+header{padding-top:calc(6px + env(safe-area-inset-top))}
+#room{border:2px solid #4a3f35;border-radius:999px;padding:5px 10px;background:#fff;max-width:46vw}
+#who{display:flex;margin-left:auto}.av{width:30px;height:30px;border-radius:50%;border:2px solid #fff;margin-left:-6px;display:grid;place-items:center;color:#fff;font-size:15px;box-shadow:0 1px 3px #0003}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid #4a3f35;cursor:pointer;flex-shrink:0}
+#scroll{flex:1;overflow:auto;position:relative}
+#board{position:relative;width:3200px;height:2200px;background:radial-gradient(#e6d8bb 1.5px,transparent 1.7px) 0 0/28px 28px,#fdf8ee}
+#splats{position:absolute;inset:0;pointer-events:none;z-index:5000}
+.item{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.note{padding:20px 12px 24px;box-shadow:2px 6px 14px #0002;border-radius:3px;font:600 24px/1.1 Caveat,cursive}
+.note .txt{width:100%;height:100%;overflow:hidden;white-space:pre-wrap;outline:none;word-break:break-word}
+.tape{position:absolute;top:-11px;left:50%;width:72px;height:22px;margin-left:-36px;background:var(--c);opacity:.85;transform:rotate(-3deg);border-radius:3px}
+.tag{position:absolute;right:6px;bottom:3px;font:400 12px 'Patrick Hand';background:var(--c);color:#fff;border-radius:99px;padding:0 8px}
+.image{background:#fff;padding:8px 8px 26px;box-shadow:2px 6px 14px #0003;border-radius:3px}
+.image img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.sel{outline:2px dashed var(--c);outline-offset:5px}
+.item u{position:absolute;width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid #4a3f35;text-decoration:none;display:grid;place-items:center;font-size:14px;cursor:pointer;z-index:5;font-family:system-ui}
+u[data-act=rs]{right:-16px;bottom:-16px;cursor:nwse-resize}u[data-act=rot]{left:50%;top:-44px;margin-left:-14px}u[data-act=del]{right:-16px;top:-16px}u[data-act=edit]{left:-16px;top:-16px}
+.splat{position:absolute;pointer-events:none;mix-blend-mode:multiply;opacity:.92}.splat svg{width:100%;height:100%;overflow:visible}
+.aim #scroll,.aim .item{cursor:crosshair}
+#banner{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(112px + env(safe-area-inset-bottom));background:#fff;border:2px solid #4a3f35;border-radius:999px;padding:6px 16px;box-shadow:2px 3px 0 #4a3f35;z-index:50;text-align:center}
+#tomato{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));width:92px;height:92px;margin-left:-46px;border:0;background:none;padding:0;cursor:pointer;z-index:60;filter:drop-shadow(0 6px 4px #0003);animation:bob 2s ease-in-out infinite}
+.aim #tomato{animation:wob .4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px) rotate(3deg)}}@keyframes wob{50%{transform:scale(1.12) rotate(-8deg)}}
+#tomato:active{transform:scale(.88)}
+.flyer{position:fixed;left:0;top:0;margin:-20px 0 0 -20px;font-size:40px;pointer-events:none;z-index:999;will-change:transform}
+.drop{position:fixed;left:0;top:0;width:10px;height:10px;border-radius:50%;background:#e8412f;pointer-events:none;z-index:998}
+#toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#4a3f35;color:#fff;border-radius:999px;padding:6px 16px;z-index:1000;transition:opacity .3s;pointer-events:none}
+</style></head><body>
+<div id="auth" class="hidden"><form class="card" id="authf">
+<h1>🍅 Tomato Room</h1><div>a tiny scrapbook for you &amp; your people</div>
+<input id="aname" placeholder="Your name (sign up only)"><input id="aemail" type="email" placeholder="Email" required>
+<input id="apass" type="password" placeholder="Password (6+ chars)" required minlength="6">
+<button class="btn" id="login">Sign in</button><button class="btn" type="button" id="signup">Create account</button><div id="aerr" style="color:#c0392b"></div></form></div>
+
+<div id="app" class="hidden">
+<header><h1>🍅</h1><select id="room"></select><button class="btn" id="rename" title="Rename room">✎</button><button class="btn" id="newroom" title="New year room">＋</button><button class="btn" id="invite">🔗 Invite</button>
+<div id="who"></div><button class="btn" id="me" title="Edit my name"></button><button class="btn" id="out">Out</button></header>
+<div id="tools"><button class="btn" id="addnote">📝 Note</button><button class="btn" id="addimg">🖼 Photo</button><input type="file" id="file" accept="image/*" multiple class="hidden"><span id="sws" style="display:flex;gap:6px"></span></div>
+<div id="scroll"><div id="board"><div id="splats"></div></div></div>
+<div id="banner" class="hidden">Tap anything to splat it! Tap 🍅 again to hit the newest · Esc cancels</div>
+<button id="tomato" aria-label="Throw tomato"><svg viewBox="0 0 100 100"><path d="M50 22c-6-10-16-12-22-8 6 2 9 5 11 9-12-2-24 8-24 26 0 20 15 33 35 33s35-13 35-33c0-18-12-28-24-26 2-4 5-7 11-9-6-4-16-2-22 8z" fill="#ff5a4a" stroke="#4a3f35" stroke-width="3" stroke-linejoin="round"/><path d="M50 24c-4-8-10-14-18-14 2 6 8 11 18 14 10-3 16-8 18-14-8 0-14 6-18 14z" fill="#7bc96f" stroke="#4a3f35" stroke-width="3" stroke-linejoin="round"/><circle cx="36" cy="55" r="4.5" fill="#4a3f35"/><circle cx="64" cy="55" r="4.5" fill="#4a3f35"/><path d="M42 66q8 9 16 0" fill="none" stroke="#4a3f35" stroke-width="3.5" stroke-linecap="round"/><circle cx="27" cy="64" r="5" fill="#ff9aa2" opacity=".8"/><circle cx="73" cy="64" r="5" fill="#ff9aa2" opacity=".8"/><circle cx="33" cy="42" r="4" fill="#fff" opacity=".6"/></svg></button>
+</div><div id="toast" class="hidden"></div>
+
+<script>
+const $=s=>document.querySelector(s),rand=(a,b)=>a+Math.random()*(b-a);
+const sb=supabase.createClient(TOMATO_CONFIG.url,TOMATO_CONFIG.anonKey);
+const COLORS=['#ff7a90','#ff9f43','#f2b705','#5fb85a','#2bb3bd','#4f9cff','#8d7bff','#d96bd9','#b9824f','#20a67b'];
+const NOTE=['#fff3a3','#ffd1dc','#cdeffd','#d4f5d0','#e6d9ff','#ffe0b8'];
+let me,rooms=[],room,items=new Map(),profs=new Map(),ch,sel=null,aim=false,drag=null,newColor=NOTE[0],seen=new Set(),lastSend=0;
+const show=v=>{$('#auth').classList.toggle('hidden',v!='auth');$('#app').classList.toggle('hidden',v!='app')};
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hidden');t.style.opacity=1;clearTimeout(t._t);t._t=setTimeout(()=>{t.style.opacity=0},2600)}
+
+// ---------- auth ----------
+$('#authf').onsubmit=async e=>{e.preventDefault();const {data,error}=await sb.auth.signInWithPassword({email:$('#aemail').value,password:$('#apass').value});error?$('#aerr').textContent=error.message:boot(data.user)};
+$('#signup').onclick=async()=>{const {data,error}=await sb.auth.signUp({email:$('#aemail').value,password:$('#apass').value,options:{data:{name:$('#aname').value.trim()}}});
+ if(error)return $('#aerr').textContent=error.message;
+ data.session?boot(data.user):$('#aerr').textContent='Check your email to confirm, then sign in.'};
+$('#out').onclick=async()=>{await sb.auth.signOut();location.reload()};
+(async()=>{const j=new URLSearchParams(location.search).get('join');if(j){localStorage.tr_join=j;history.replaceState({},'',location.pathname)}
+ const {data:{session}}=await sb.auth.getSession();session?boot(session.user):show('auth')})();
+
+async function boot(u){
+ let {data:p}=await sb.from('profiles').select('*').eq('id',u.id).maybeSingle();
+ if(!p){p={id:u.id,name:u.user_metadata?.name||u.email.split('@')[0],color:COLORS[Math.floor(Math.random()*COLORS.length)]};await sb.from('profiles').insert(p)}
+ me=p;profs.set(p.id,p);$('#me').textContent=p.name;$('#me').style.background=p.color;$('#me').style.color='#fff';
+ if(localStorage.tr_join){const {data,error}=await sb.rpc('join_room',{code:localStorage.tr_join});delete localStorage.tr_join;if(error)toast('Invite link not valid');else{localStorage.tr_last=data;toast('Joined the room!')}}
+ await loadRooms();show('app');
+}
+$('#me').onclick=async()=>{const n=prompt('Your name',me.name);if(n?.trim()){me.name=n.trim();await sb.from('profiles').update({name:me.name}).eq('id',me.id);$('#me').textContent=me.name;ch?.track({name:me.name,color:me.color})}};
+
+// ---------- rooms ----------
+async function loadRooms(){
+ let {data}=await sb.from('rooms').select('*').order('year').order('created_at');
+ if(!data.length){await sb.rpc('create_room',{n:'Tomato Room 2027',y:2027});({data}=await sb.from('rooms').select('*').order('year'))}
+ rooms=data;fillRooms();
+ const last=rooms.find(r=>r.id==localStorage.tr_last)||rooms[0];$('#room').value=last.id;openRoom(last.id);
+}
+function fillRooms(){$('#room').innerHTML=rooms.map(r=>`<option value="${r.id}">${r.year} · ${r.name.replace(/</g,'&lt;')}</option>`).join('');if(room)$('#room').value=room.id}
+$('#room').onchange=e=>openRoom(e.target.value);
+$('#rename').onclick=async()=>{const n=prompt('Room name',room.name);if(n?.trim()){room.name=n.trim();await sb.from('rooms').update({name:room.name}).eq('id',room.id);fillRooms()}};
+$('#newroom').onclick=async()=>{const y=parseInt(prompt('Year for the new room?',Math.max(...rooms.map(r=>r.year))+1));if(!y)return;
+ const n=prompt('Room name',`Tomato Room ${y}`)||`Tomato Room ${y}`;const {data,error}=await sb.rpc('create_room',{n,y});if(error)return toast(error.message);
+ rooms.push(data);rooms.sort((a,b)=>a.year-b.year);fillRooms();openRoom(data.id)};
+$('#invite').onclick=async()=>{const l=location.origin+location.pathname+'?join='+room.invite_code;try{await navigator.clipboard.writeText(l);toast('Invite link copied! 🔗')}catch{prompt('Copy this invite link',l)}};
+
+async function openRoom(id){
+ room=rooms.find(r=>r.id==id);localStorage.tr_last=id;$('#room').value=id;pick(null);
+ if(ch)sb.removeChannel(ch);
+ document.querySelectorAll('.item').forEach(e=>e.remove());$('#splats').innerHTML='';items.clear();seen.clear();
+ const [a,b,c]=await Promise.all([sb.from('items').select('*').eq('room_id',id),sb.from('throws').select('*').eq('room_id',id),sb.from('profiles').select('*')]);
+ (c.data||[]).forEach(p=>profs.set(p.id,p));(a.data||[]).forEach(put);(b.data||[]).forEach(t=>{seen.add(t.id);splat(t)});
+ ch=sb.channel('room:'+id,{config:{presence:{key:me.id}}})
+  .on('postgres_changes',{event:'*',schema:'public',table:'items',filter:'room_id=eq.'+id},onItem)
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'throws',filter:'room_id=eq.'+id},p=>{if(!seen.has(p.new.id)){seen.add(p.new.id);fly(p.new)}})
+  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'rooms',filter:'id=eq.'+id},p=>{Object.assign(room,p.new);fillRooms()})
+  .on('broadcast',{event:'mv'},({payload})=>{if(drag?.it.id===payload.id)return;const it=items.get(payload.id);if(it){Object.assign(it,payload);put(it)}})
+  .on('presence',{event:'sync'},()=>{$('#who').innerHTML='';Object.values(ch.presenceState()).forEach(a=>{const p=a[0],d=document.createElement('span');d.className='av';d.style.background=p.color;d.title=p.name;d.textContent=(p.name||'?')[0].toUpperCase();$('#who').appendChild(d)})})
+  .subscribe(s=>{if(s==='SUBSCRIBED')ch.track({name:me.name,color:me.color})});
+}
+function onItem(p){
+ if(p.eventType==='DELETE'){const id=p.old.id;items.delete(id);document.querySelector(`.item[data-id="${id}"]`)?.remove();return}
+ if(drag?.it.id===p.new.id)return;put({...(items.get(p.new.id)||{}),...p.new});
+}
+
+// ---------- board items ----------
+async function ensureProf(id){if(!id||profs.has(id))return;profs.set(id,{name:'friend',color:'#bbb'});const {data}=await sb.from('profiles').select('*').eq('id',id).maybeSingle();if(data){profs.set(id,data);items.forEach(put)}}
+function put(it){
+ items.set(it.id,it);let el=document.querySelector(`.item[data-id="${it.id}"]`);
+ if(!el){el=document.createElement('div');el.dataset.id=it.id;el.className='item '+it.type;
+  el.innerHTML=it.type==='note'?'<i class="tape"></i><div class="txt"></div><b class="tag"></b>':'<img draggable="false"><b class="tag"></b>';
+  $('#board').insertBefore(el,$('#splats'));ensureProf(it.author)}
+ const p=profs.get(it.author)||{color:'#bbb',name:'?'};
+ el.style.cssText=`left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px;transform:rotate(${it.rot}deg);z-index:${it.z}`;
+ el.style.setProperty('--c',p.color);el.querySelector('.tag').textContent=p.name;
+ if(it.type==='note'){el.style.background=it.color;const t=el.querySelector('.txt');if(document.activeElement!==t)t.textContent=it.text||''}
+ else{const im=el.querySelector('img'),u=sb.storage.from('scrapbook').getPublicUrl(it.image_path).data.publicUrl;if(im.src!==u)im.src=u}
+}
+function pick(id){
+ document.querySelectorAll('.item.sel').forEach(e=>{e.classList.remove('sel');e.querySelectorAll('u').forEach(u=>u.remove())});sel=id;if(!id)return;
+ const el=document.querySelector(`.item[data-id="${id}"]`);if(!el)return;el.classList.add('sel');
+ const note=items.get(id).type==='note';
+ el.insertAdjacentHTML('beforeend',`<u data-act="rot">⟳</u><u data-act="rs">⤡</u><u data-act="del">✕</u>${note?'<u data-act="edit">✎</u>':''}`);
+}
+async function add(o){
+ const c=$('#scroll'),w=o.w||200,h=o.h||200;
+ const it={id:crypto.randomUUID(),room_id:room.id,x:c.scrollLeft+c.clientWidth/2-w/2+rand(-60,60),y:c.scrollTop+c.clientHeight/2-h/2+rand(-60,40),w:200,h:200,rot:rand(-6,6),
+  z:Math.max(0,...[...items.values()].map(i=>i.z))+1,author:me.id,text:'',color:newColor,created_at:new Date().toISOString(),...o};
+ put(it);pick(it.id);const {error}=await sb.from('items').insert(it);if(error)toast(error.message);return it;
+}
+$('#addnote').onclick=async()=>{const it=await add({type:'note'});edit(it.id)};
+$('#addimg').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{for(const f of e.target.files){try{
+ const bmp=await createImageBitmap(f),s=Math.min(1,1600/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');
+ cv.width=bmp.width*s;cv.height=bmp.height*s;cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
+ const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.85)),path=`${room.id}/${crypto.randomUUID()}.jpg`;
+ const {error}=await sb.storage.from('scrapbook').upload(path,blob,{contentType:'image/jpeg'});if(error)throw error;
+ add({type:'image',w:240,h:240*cv.height/cv.width,image_path:path})}catch(err){toast('Upload failed: '+err.message)}}e.target.value=''};
+$('#sws').innerHTML=NOTE.map(c=>`<span class="sw" style="background:${c}" data-c="${c}"></span>`).join('');
+$('#sws').onclick=async e=>{const c=e.target.dataset.c;if(!c)return;newColor=c;const it=items.get(sel);if(it?.type==='note'){it.color=c;put(it);await sb.from('items').update({color:c}).eq('id',it.id)}};
+function edit(id){const t=document.querySelector(`.item[data-id="${id}"] .txt`);if(!t)return;t.contentEditable='true';t.focus()}
+$('#board').addEventListener('focusout',async e=>{if(!e.target.classList?.contains('txt'))return;const it=items.get(e.target.closest('.item').dataset.id);
+ e.target.contentEditable='false';it.text=e.target.innerText;await sb.from('items').update({text:it.text}).eq('id',it.id)});
+$('#board').addEventListener('dblclick',e=>{const el=e.target.closest('.note');if(el&&!aim)edit(el.dataset.id)});
+async function del(it){document.querySelector(`.item[data-id="${it.id}"]`)?.remove();items.delete(it.id);sel=null;await sb.from('items').delete().eq('id',it.id);
+ if(it.image_path)sb.storage.from('scrapbook').remove([it.image_path])}
+
+// ---------- drag / resize / rotate ----------
+$('#board').addEventListener('pointerdown',e=>{
+ const el=e.target.closest('.item'),it=el&&items.get(el.dataset.id);
+ if(aim){throwAt(it,e);setAim(false);return}
+ if(!it){pick(null);return}
+ const act=e.target.dataset.act;if(act==='del')return del(it);if(act==='edit')return edit(it.id);
+ if(e.target.isContentEditable)return;
+ if(sel!==it.id)pick(it.id);
+ it.z=Math.max(...[...items.values()].map(i=>i.z))+1;put(it);
+ drag={it,el,mode:act||'move',sx:e.clientX,sy:e.clientY,o:{...it},moved:false};
+});
+addEventListener('pointermove',e=>{if(!drag)return;const {it,o,mode}=drag,dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;drag.moved=true;
+ if(mode==='move'){it.x=o.x+dx;it.y=o.y+dy}
+ else if(mode==='rs'){const r=o.rot*Math.PI/180,c=Math.cos(r),s=Math.sin(r);it.w=Math.max(70,o.w+dx*c+dy*s);it.h=it.type==='image'?it.w*o.h/o.w:Math.max(70,o.h-dx*s+dy*c)}
+ else{const b=drag.el.getBoundingClientRect();it.rot=Math.atan2(e.clientY-(b.top+b.height/2),e.clientX-(b.left+b.width/2))*180/Math.PI+90}
+ put(it);const n=performance.now();
+ if(n-lastSend>60){lastSend=n;ch?.send({type:'broadcast',event:'mv',payload:{id:it.id,x:it.x,y:it.y,w:it.w,h:it.h,rot:it.rot}})}});
+addEventListener('pointerup',async()=>{if(!drag)return;const {it,moved}=drag;drag=null;if(!moved)return;
+ const {x,y,w,h,rot,z}=it;await sb.from('items').update({x,y,w,h,rot,z}).eq('id',it.id)});
+
+// ---------- tomatoes ----------
+function setAim(v){aim=v;document.body.classList.toggle('aim',v);$('#banner').classList.toggle('hidden',!v)}
+addEventListener('keydown',e=>{if(e.key==='Escape')setAim(false)});
+$('#banner').onclick=()=>setAim(false);
+$('#tomato').onclick=()=>{
+ if(!aim)return setAim(true);
+ const last=[...items.values()].sort((a,b)=>(a.created_at||'')<(b.created_at||'')?1:-1)[0];
+ setAim(false);if(!last)return toast('Nothing to splat yet — add a note first!');
+ fire({item_id:last.id,x:rand(-last.w/4,last.w/4),y:rand(-last.h/4,last.h/4)})};
+function throwAt(it,e){const bx=$('#board').getBoundingClientRect();
+ fire(it?{item_id:it.id,x:e.clientX-bx.left-(it.x+it.w/2),y:e.clientY-bx.top-(it.y+it.h/2)}:{item_id:null,x:e.clientX-bx.left,y:e.clientY-bx.top})}
+function fire(b){const n=Math.random()<.2?3:1;if(n>1)toast('TRIPLE TROUBLE 🍅🍅🍅');
+ for(let i=0;i<n;i++)setTimeout(()=>{const t={id:crypto.randomUUID(),room_id:room.id,user_id:me.id,rot:rand(0,360),size:rand(.8,1.5),item_id:b.item_id,x:b.x+(i?rand(-60,60):0),y:b.y+(i?rand(-60,60):0)};
+  seen.add(t.id);fly(t);sb.from('throws').insert(t).then(r=>r.error&&toast(r.error.message))},i*260)}
+function fly(t){
+ let tx=t.x,ty=t.y;if(t.item_id){const it=items.get(t.item_id);if(!it)return;tx+=it.x+it.w/2;ty+=it.y+it.h/2}
+ const bx=$('#board').getBoundingClientRect(),X=bx.left+tx,Y=bx.top+ty,sx=innerWidth/2,sy=innerHeight-50;
+ const m=document.createElement('div');m.className='flyer';m.textContent='🍅';document.body.appendChild(m);
+ const mx=(sx+X)/2+rand(-140,140),my=Math.min(sy,Y)-rand(80,240);
+ const a=m.animate([{transform:`translate(${sx}px,${sy}px) scale(1) rotate(0)`},{transform:`translate(${mx}px,${my}px) scale(1.7) rotate(${rand(200,400)}deg)`,offset:.5},{transform:`translate(${X}px,${Y}px) scale(.9) rotate(${rand(500,900)}deg)`}],{duration:rand(650,950),easing:'cubic-bezier(.3,.1,.6,1)'});
+ a.onfinish=()=>{m.remove();splat(t);burst(X,Y);shake(t.item_id)};
+}
+function blob(){let d='';for(let i=0;i<14;i++){const a=i/14*6.283,r=i%2?rand(18,30):rand(30,46);d+=(i?'L':'M')+(Math.cos(a)*r).toFixed(1)+' '+(Math.sin(a)*r).toFixed(1)}return d+'Z'}
+function splat(t){
+ let host=$('#splats'),x=t.x,y=t.y;
+ if(t.item_id){const el=document.querySelector(`.item[data-id="${t.item_id}"]`),it=items.get(t.item_id);if(!el)return;host=el;x+=it.w/2;y+=it.h/2}
+ if(host.querySelector(`[data-t="${t.id}"]`))return;
+ const s=110*(t.size||1),d=document.createElement('div');d.className='splat';d.dataset.t=t.id;
+ d.style.cssText=`left:${x-s/2}px;top:${y-s/2}px;width:${s}px;height:${s}px;transform:rotate(${t.rot}deg)`;
+ let dr='';for(let i=0;i<6;i++){const a=rand(0,6.28),r=rand(40,56);dr+=`<circle cx="${Math.cos(a)*r}" cy="${Math.sin(a)*r}" r="${rand(2,5)}"/>`}
+ d.innerHTML=`<svg viewBox="-60 -60 120 120" fill="#e8412f" stroke="#e8412f" stroke-width="7" stroke-linejoin="round"><path d="${blob()}"/>${dr}<circle cx="-10" cy="-12" r="6" fill="#ff8a78" stroke="none"/></svg>`;
+ host.appendChild(d);d.animate([{transform:`rotate(${t.rot}deg) scale(.2)`},{transform:`rotate(${t.rot}deg) scale(1.2)`},{transform:`rotate(${t.rot}deg) scale(1)`}],{duration:350});
+}
+function burst(X,Y){for(let i=0;i<10;i++){const d=document.createElement('div');d.className='drop';document.body.appendChild(d);const a=rand(0,6.28),r=rand(30,90);
+ d.animate([{transform:`translate(${X}px,${Y}px)`,opacity:1},{transform:`translate(${X+Math.cos(a)*r}px,${Y+Math.sin(a)*r+30}px) scale(.3)`,opacity:0}],{duration:rand(400,700)}).onfinish=()=>d.remove()}}
+function shake(id){document.querySelector(`.item[data-id="${id}"]`)?.animate([{translate:'0 0'},{translate:'8px -4px'},{translate:'-8px 3px'},{translate:'5px 0'},{translate:'0 0'}],{duration:350})}
+</script></body></html>
